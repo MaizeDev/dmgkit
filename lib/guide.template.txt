@@ -1,0 +1,10 @@
+将 {{APP}}.app 拖拽到 Applications 文件夹进行安装
+Drag {{APP}}.app to the Applications folder to install
+
+安装后执行：
+After installation, run:
+/usr/bin/xattr -cr "/Applications/{{APP}}.app"
+
+激活说明：
+打开 App 后，在激活窗口随意输入任意序列号（License Key）即可激活。
+Activation: enter any serial number / license key you like in the activation window.

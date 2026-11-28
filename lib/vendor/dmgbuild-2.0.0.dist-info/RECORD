@@ -1,0 +1,16 @@
+../../bin/dmgbuild,sha256=F54OronmchKEekXt6QZit9WIc_qBi5heU34FXla15rk,192
+dmgbuild-2.0.0.dist-info/INSTALLER,sha256=zuuue4knoyJ-UwPPXg8fezS7VCrXJQrAP7zeNuwvFQg,4
+dmgbuild-2.0.0.dist-info/METADATA,sha256=M0KrAcO2YO-aPqQEEZcPo3sDPMlw36v_htL1Z3tyqiM,2620
+dmgbuild-2.0.0.dist-info/RECORD,,
+dmgbuild-2.0.0.dist-info/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+dmgbuild-2.0.0.dist-info/WHEEL,sha256=YVMoNqKzERt-wjUZwJ33xBGAwnFl-4cqbYkTtWa4itE,91
+dmgbuild-2.0.0.dist-info/entry_points.txt,sha256=bIsZn-3qi_Cyw7qZEgZht83ipmax5OATh3wOsi6Cz6Q,52
+dmgbuild-2.0.0.dist-info/licenses/LICENSE,sha256=DFXA5G1wyxZ3GV5Q4jPVHh0caui3O3GiEaJdmLMAcfI,1139
+dmgbuild-2.0.0.dist-info/top_level.txt,sha256=zvZ8BXh1Ucesdbh4EB9CuMQsgg8rol5kElLdLJyH9kA,9
+dmgbuild/__init__.py,sha256=x08istogMr7q3Dfotsj4eMaldVDz2WJL8qJY_FWmQ6k,143
+dmgbuild/__main__.py,sha256=7WF_ZSiG6mEtiL_co9QDAUMSRdqlEb0FvD0xJPvKMIM,1914
+dmgbuild/badge.py,sha256=N3ngI7GEwHqfz7JX06JSoguw_9uKQcQUeI3rIdphvU8,6174
+dmgbuild/colors.py,sha256=jqnrLcWVDV47H4PPSEi3Gp9hDWrHCpOtHfvck8_sgZc,12876
+dmgbuild/core.py,sha256=61y2Xq8QD7XP1Z35YwY0yBmDYiyZLpm2oTRNQPXhJuo,32700
+dmgbuild/licensing.py,sha256=L8MdCgjJjc_QMp02eq02UtI1Cx9Wl00gt8z7FP29q7U,12577
+dmgbuild/resources/builtin-arrow.tiff,sha256=oLYg6_CF97_ZdbXLvyXzJFr9lc71mPSsgOBaVnLhgpA,26264

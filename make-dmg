@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+#
+# 把任意 .app 打成带安装界面的 DMG。
+#
+#   make-dmg /path/Typora.app [-v 版本号] [-o 输出目录] [-s 签名文字] [--guide 说明文件]
+#   make-dmg --regenerate                 # 按 config.env 重绘背景，写入 lib/assets/
+#
+#   版本号默认读 Info.plist（CFBundleShortVersionString），读不到用 1.0。
+#   输出目录默认 ~/Downloads。--guide 可替换默认安装说明（支持 {{APP}} 占位符）。
+#   背景默认用 lib/assets/ 里的定稿图；-s 会临时重绘（不改定稿图）。
+set -euo pipefail
+
+# 解析符号链接，找到 dmgkit 真实目录
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+KIT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+ASSETS="$KIT_DIR/lib/assets"
+
+die() { echo "错误：$*" >&2; exit 1; }
+usage() { sed -n '3,10p' "$SOURCE" | sed 's/^# \{0,1\}//'; }
+
+APP=""; VERSION=""; OUT_DIR="$HOME/Downloads"; GUIDE_SRC=""; REGEN=0; SIG_OVERRIDE=0
+# shellcheck disable=SC1091
+source "$KIT_DIR/config.env"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -v|--version)   VERSION="${2:?缺少版本号}"; shift 2 ;;
+    -o|--output)    OUT_DIR="${2:?缺少输出目录}"; shift 2 ;;
+    -s|--signature) SIGNATURE_TEXT="${2:?缺少签名文字}"; SIG_OVERRIDE=1; shift 2 ;;
+    --guide)        GUIDE_SRC="${2:?缺少说明文件}"; shift 2 ;;
+    --regenerate)   REGEN=1; shift ;;
+    -h|--help)      usage; exit 0 ;;
+    -*)             die "未知参数 $1（-h 查看用法）" ;;
+    *)              [[ -z "$APP" ]] || die "只能指定一个 .app"; APP="$1"; shift ;;
+  esac
+done
+
+[[ -n "$APP" || "$REGEN" -eq 1 ]] || { usage; exit 2; }
+
+# ---------- 背景 ----------
+draw_background() {  # $1 = 输出目录
+  command -v swift >/dev/null 2>&1 || die "需要 swift（请安装 Xcode 命令行工具）"
+  echo "==> 绘制背景"
+  mkdir -p "$1"
+  DMG_SIGNATURE_TEXT="$SIGNATURE_TEXT" DMG_SIGNATURE_FONT="$SIGNATURE_FONT" \
+  DMG_SIGNATURE_SIZE="$SIGNATURE_SIZE" DMG_SIGNATURE_TRACKING="$SIGNATURE_TRACKING" \
+    swift "$KIT_DIR/lib/generate_background.swift" "$1"
+  tiffutil -cathidpicheck "$1/background.png" "$1/background@2x.png" -out "$1/background.tiff"
+}
+
+if [[ "$REGEN" -eq 1 ]]; then
+  draw_background "$ASSETS"                 # 更新定稿图
+  BG_TIFF="$ASSETS/background.tiff"
+  echo "已更新：$ASSETS"
+elif [[ "$SIG_OVERRIDE" -eq 0 && -f "$ASSETS/background.tiff" ]]; then
+  BG_TIFF="$ASSETS/background.tiff"         # 默认：直接用定稿图
+else
+  # 没有定稿图，或临时换了签名：按内容缓存
+  KEY="$( { cat "$KIT_DIR/lib/generate_background.swift"
+            printf '%s|%s|%s|%s' "$SIGNATURE_TEXT" "$SIGNATURE_FONT" "$SIGNATURE_SIZE" "$SIGNATURE_TRACKING"
+          } | shasum -a 256 | cut -c1-12)"
+  BG_DIR="$KIT_DIR/cache/bg-$KEY"
+  BG_TIFF="$BG_DIR/background.tiff"
+  [[ -f "$BG_TIFF" ]] || draw_background "$BG_DIR"
+fi
+
+[[ -n "$APP" ]] || exit 0                   # 只重绘背景时到此为止
+
+# ---------- 校验 app ----------
+APP="${APP%/}"
+[[ -d "$APP" && "$APP" == *.app ]] || die "不是 .app：$APP"
+[[ -z "$GUIDE_SRC" || -f "$GUIDE_SRC" ]] || die "找不到说明文件：$GUIDE_SRC"
+GUIDE_SRC="${GUIDE_SRC:-$KIT_DIR/lib/guide.template.txt}"
+
+APP_NAME="$(basename "$APP" .app)"
+if [[ -z "$VERSION" ]]; then
+  VERSION="$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)"
+  VERSION="${VERSION:-1.0}"
+fi
+
+# ---------- dmgbuild：优先用 lib/vendor（免联网），其次 .venv，最后自动安装 ----------
+if [[ -d "$KIT_DIR/lib/vendor/dmgbuild" ]]; then
+  DMGBUILD=(env "PYTHONPATH=$KIT_DIR/lib/vendor" python3 -m dmgbuild)
+else
+  [[ -x "$KIT_DIR/.venv/bin/dmgbuild" ]] || "$KIT_DIR/lib/setup-dmgbuild.sh"
+  DMGBUILD=("$KIT_DIR/.venv/bin/dmgbuild")
+fi
+
+# ---------- 组装 ----------
+STAGING="$(mktemp -d /tmp/make-dmg.XXXXXX)"
+trap 'rm -rf -- "$STAGING"' EXIT
+GUIDE="$STAGING/安装说明 Install Guide.txt"
+ditto "$APP" "$STAGING/$APP_NAME.app"
+python3 - "$GUIDE_SRC" "$GUIDE" "$APP_NAME" <<'PY'
+import sys
+src, dst, name = sys.argv[1:4]
+text = open(src, encoding="utf-8").read().replace("{{APP}}", name)
+open(dst, "w", encoding="utf-8").write(text)
+PY
+
+mkdir -p "$OUT_DIR"
+DMG="$OUT_DIR/${APP_NAME// /-}-$VERSION.dmg"
+rm -f -- "$DMG"
+
+echo "==> 生成 DMG：$APP_NAME $VERSION"
+"${DMGBUILD[@]}" -s "$KIT_DIR/lib/settings.py" \
+  -D app="$STAGING/$APP_NAME.app" \
+  -D background="$BG_TIFF" \
+  -D guide="$GUIDE" \
+  "$APP_NAME $VERSION" "$DMG"
+
+hdiutil verify "$DMG" >/dev/null
+echo "DMG：$DMG"
+echo "大小：$(du -h "$DMG" | awk '{print $1}')"
+echo "SHA-256：$(shasum -a 256 "$DMG" | awk '{print $1}')"
